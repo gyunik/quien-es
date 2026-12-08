@@ -42,41 +42,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between px-4 py-6 md:px-8 md:py-8">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col justify-between px-4 py-4 md:px-6 md:py-5 gap-3">
       {/* Header de marca */}
-      <header className="w-full max-w-5xl mx-auto flex items-center justify-between">
+      <header className="w-full max-w-5xl mx-auto flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <div className="w-10 h-10 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
+          <div className="w-9 h-9 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
             <span
-              className="material-symbols-outlined text-[20px]"
+              className="material-symbols-outlined text-[18px]"
               aria-hidden="true"
               style={{ fontVariationSettings: "'FILL' 1" }}
             >
               quiz
             </span>
           </div>
-          <span className="font-headline text-[24px] leading-[30px] text-on-surface">
+          <span className="font-headline text-[22px] leading-[28px] text-on-surface">
             ¿Quién es?
           </span>
         </div>
-        <span className="font-label text-[12px] font-semibold text-on-surface-variant px-4 py-1 rounded-full bg-surface-container-high border border-outline-variant">
+        <span className="font-label text-[12px] font-semibold text-on-surface-variant px-3.5 py-1 rounded-full bg-surface-container-high border border-outline-variant">
           Trivia multijugador
         </span>
       </header>
 
       {/* Contenido principal centrado */}
-      <main className="w-full max-w-lg mx-auto my-auto py-10 flex flex-col gap-8">
-        <section className="text-center flex flex-col items-center gap-2">
-          <h1 className="font-headline text-[32px] md:text-[48px] leading-[38px] md:leading-[54px] tracking-tight text-on-surface text-balance">
+      <main className="w-full max-w-lg mx-auto my-auto py-2 flex flex-col gap-5">
+        <section className="text-center flex flex-col items-center gap-1.5">
+          <h1 className="font-headline text-[30px] md:text-[42px] leading-[36px] md:leading-[48px] tracking-tight text-on-surface text-balance">
             ¿Cuánto sabés de verdad?
           </h1>
-          <p className="font-body text-[16px] leading-[24px] text-on-surface-variant text-pretty max-w-prose">
+          <p className="font-body text-[15px] leading-[22px] text-on-surface-variant text-pretty max-w-prose">
             Armá una sala en segundos o sumate con el código de tus amigos para competir en vivo.
           </p>
         </section>
 
         {/* Tarjeta principal de Inicio */}
-        <article className="w-full p-6 md:p-8 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-6">
+        <article className="w-full p-5 md:p-6 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-5">
           <form onSubmit={handleCreate} className="flex flex-col gap-4">
             <label className="flex flex-col gap-1 w-full">
               <span className="font-label text-[12px] font-semibold text-on-surface-variant">

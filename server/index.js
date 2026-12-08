@@ -93,6 +93,25 @@ async function fetchCharacterImage(character) {
 }
 
 const rooms = new Map();
+const recentGlobalHistory = [];
+const MAX_GLOBAL_HISTORY = 50;
+
+function recordCharacterUsed(room, charId) {
+  if (!charId) return;
+  if (!Array.isArray(room.usedHistory)) {
+    room.usedHistory = [];
+  }
+  const roomIdx = room.usedHistory.indexOf(charId);
+  if (roomIdx !== -1) room.usedHistory.splice(roomIdx, 1);
+  room.usedHistory.push(charId);
+
+  const globalIdx = recentGlobalHistory.indexOf(charId);
+  if (globalIdx !== -1) recentGlobalHistory.splice(globalIdx, 1);
+  recentGlobalHistory.push(charId);
+  if (recentGlobalHistory.length > MAX_GLOBAL_HISTORY) {
+    recentGlobalHistory.splice(0, recentGlobalHistory.length - MAX_GLOBAL_HISTORY);
+  }
+}
 
 app.get('/api/round-image/:code/:round', async (req, res) => {
   const code = String(req.params.code || '').toUpperCase();
@@ -141,22 +160,48 @@ function shuffle(arr) {
   return copy;
 }
 
-function pickMatchDeck(category, difficulty, count) {
-  const exact = shuffle(
-    CHARACTERS.filter(
-      (c) => (category === 'Todas' || c.category === category) && c.difficulty === difficulty
-    )
-  );
-  const sameCategory = shuffle(
-    CHARACTERS.filter(
-      (c) => (category === 'Todas' || c.category === category) && c.difficulty !== difficulty
-    )
-  );
-  const rest = shuffle(
-    CHARACTERS.filter((c) => category !== 'Todas' && c.category !== category)
+function partitionByFreshness(pool, roomUsedOrder, globalUsedOrder) {
+  const roomIndex = new Map(roomUsedOrder.map((id, i) => [id, i]));
+  const globalIndex = new Map(globalUsedOrder.map((id, i) => [id, i]));
+
+  const unseenInRoom = shuffle(pool.filter((c) => !roomIndex.has(c.id)));
+  const freshBoth = unseenInRoom.filter((c) => !globalIndex.has(c.id));
+  const seenGlobally = unseenInRoom
+    .filter((c) => globalIndex.has(c.id))
+    .sort((a, b) => globalIndex.get(a.id) - globalIndex.get(b.id));
+
+  const seenInRoom = shuffle(pool.filter((c) => roomIndex.has(c.id))).sort(
+    (a, b) => roomIndex.get(a.id) - roomIndex.get(b.id)
   );
 
-  const combined = [...exact, ...sameCategory, ...rest];
+  return {
+    unseen: [...freshBoth, ...seenGlobally],
+    seen: seenInRoom,
+  };
+}
+
+function pickMatchDeck(category, difficulty, count, roomUsedOrder = []) {
+  const exactPool = CHARACTERS.filter(
+    (c) => (category === 'Todas' || c.category === category) && c.difficulty === difficulty
+  );
+  const sameCategoryPool = CHARACTERS.filter(
+    (c) => (category === 'Todas' || c.category === category) && c.difficulty !== difficulty
+  );
+  const restPool =
+    category === 'Todas' ? [] : CHARACTERS.filter((c) => c.category !== category);
+
+  const exact = partitionByFreshness(exactPool, roomUsedOrder, recentGlobalHistory);
+  const sameCategory = partitionByFreshness(sameCategoryPool, roomUsedOrder, recentGlobalHistory);
+  const rest = partitionByFreshness(restPool, roomUsedOrder, recentGlobalHistory);
+
+  const combined = [
+    ...exact.unseen,
+    ...sameCategory.unseen,
+    ...exact.seen,
+    ...sameCategory.seen,
+    ...rest.unseen,
+    ...rest.seen,
+  ];
   return combined.slice(0, Math.min(count, combined.length));
 }
 
@@ -187,6 +232,7 @@ function getNextPlayerId(room, currentId) {
 function startRound(room) {
   const char = room.deck[room.currentRound - 1];
   room.currentCharacter = char;
+  recordCharacterUsed(room, char?.id);
   room.clueIndex = 1;
   room.pointsInPlay = 500;
   room.openTiles = openMoreTiles(new Array(12).fill(false), 2);
@@ -304,6 +350,7 @@ io.on('connection', (socket) => {
         },
       ],
       deck: [],
+      usedHistory: [],
       currentRound: 0,
       currentCharacter: null,
       currentTurnPlayerId: null,
@@ -404,7 +451,12 @@ io.on('connection', (socket) => {
     });
 
     room.matchSeed = Date.now();
-    room.deck = pickMatchDeck(room.config.category, room.config.difficulty, room.config.rounds);
+    room.deck = pickMatchDeck(
+      room.config.category,
+      room.config.difficulty,
+      room.config.rounds,
+      room.usedHistory
+    );
     room.currentRound = 1;
     startRound(room);
 
@@ -517,7 +569,12 @@ io.on('connection', (socket) => {
       p.lastRoundDelta = 0;
     });
     room.matchSeed = Date.now();
-    room.deck = pickMatchDeck(room.config.category, room.config.difficulty, room.config.rounds);
+    room.deck = pickMatchDeck(
+      room.config.category,
+      room.config.difficulty,
+      room.config.rounds,
+      room.usedHistory
+    );
     room.currentRound = 1;
     startRound(room);
     cb?.({ ok: true });
