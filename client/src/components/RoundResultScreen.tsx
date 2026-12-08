@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CATEGORY_ICONS, PLAYER_AVATAR_STYLES, RoomState } from '../types';
+import { WinCelebration } from './WinCelebration';
 
 interface RoundResultScreenProps {
   room: RoomState;
@@ -32,8 +33,19 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
   const winnerPlayer = room.players.find((p) => p.id === result.winnerId);
   const categoryIcon = CATEGORY_ICONS[result.character.category] || 'history_edu';
 
+  const isMyRoundWin = Boolean(result.winnerId && result.winnerId === myId);
+  const hasAnyChampion = Boolean(isFinished && (sortedPlayers[0]?.score ?? 0) > 0);
+  const shouldCelebrate = isMyRoundWin || hasAnyChampion;
+  const celebrationVariant = hasAnyChampion ? 'champion' : 'round';
+
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col px-4 py-3 md:px-6 md:py-4 gap-3">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col px-4 py-2.5 md:px-6 md:py-3 gap-2.5">
+      <WinCelebration
+        active={shouldCelebrate}
+        variant={celebrationVariant}
+        triggerKey={`${room.code}-${room.currentRound}-${room.status}`}
+      />
+
       {/* Header superior */}
       <header className="w-full max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -111,10 +123,10 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
       </header>
 
       {/* Contenido principal */}
-      <main className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch flex-1 min-h-0">
+      <main className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0">
         {/* Columna izquierda: Personaje Revelado + Dato curioso */}
-        <article className="lg:col-span-5 h-full min-h-0 p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-between gap-3">
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5">
+        <article className="lg:col-span-5 h-full min-h-0 overflow-hidden p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-between gap-2.5">
+          <div className="flex-1 min-h-0 flex flex-col gap-2">
             <header className="flex items-center justify-between gap-2 shrink-0">
               <span className="font-label text-[12px] font-semibold text-tertiary">
                 Personaje revelado
@@ -128,8 +140,8 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
               </span>
             </header>
 
-            <div className="flex-1 min-h-0 w-full flex items-center justify-center lg:[container-type:size]">
-              <div className="w-full max-w-[280px] aspect-square lg:max-w-none lg:w-[min(100cqw,100cqh)] lg:h-[min(100cqw,100cqh)] rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant">
+            <div className="flex-1 min-h-0 w-full flex items-start justify-center lg:[container-type:size]">
+              <div className="w-full max-w-[260px] aspect-square lg:max-w-none lg:w-[min(100cqw,100cqh)] lg:h-[min(100cqw,100cqh)] rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant">
                 {room.imageUrl && (
                   <img
                     src={room.imageUrl}
@@ -141,7 +153,7 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
             </div>
 
             <div className="flex flex-col gap-0.5 shrink-0">
-              <h1 className="font-headline text-[24px] xl:text-[28px] leading-tight text-on-surface text-balance">
+              <h1 className="font-headline text-[22px] xl:text-[26px] leading-tight text-on-surface text-balance">
                 {result.character.name}
               </h1>
               <p className="font-body text-[13px] text-on-surface-variant">
@@ -151,7 +163,7 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
           </div>
 
           <aside
-            className="p-3 rounded-lg bg-surface-container-high border border-outline-variant flex flex-col gap-1 shrink-0"
+            className="p-2.5 rounded-lg bg-surface-container-high border border-outline-variant flex flex-col gap-1 shrink-0"
             aria-label="Dato curioso"
           >
             <div className="flex items-center gap-1.5 text-accent-amber">
@@ -162,7 +174,7 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
               >
                 lightbulb
               </span>
-              <span className="font-label text-[13px] font-semibold">Dato curioso</span>
+              <span className="font-label text-[12px] font-semibold">Dato curioso</span>
             </div>
             <p className="font-body text-[13px] leading-[18px] text-on-surface text-pretty">
               {result.character.funFact}
@@ -171,13 +183,15 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
         </article>
 
         {/* Columna derecha: Ganador + Posiciones / Podio + Acciones */}
-        <article className="lg:col-span-7 h-full min-h-0 p-4 rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-between gap-3">
-          <div className="flex-1 min-h-0 flex flex-col gap-3">
+        <article className="lg:col-span-7 h-full min-h-0 overflow-hidden p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col justify-between gap-2.5">
+          <div className="flex-1 min-h-0 flex flex-col gap-2.5">
             {/* Destacado ganador de la ronda */}
             {winnerPlayer ? (
               <section
                 aria-label="Ganador de la ronda"
-                className="p-3.5 rounded-lg bg-tertiary-container text-on-tertiary-container flex flex-wrap items-center justify-between gap-3 shrink-0"
+                className={`p-3 rounded-lg bg-tertiary-container text-on-tertiary-container flex flex-wrap items-center justify-between gap-3 shrink-0 ${
+                  isMyRoundWin ? 'animate-win-glow' : 'animate-win-pop'
+                }`}
               >
                 <div className="flex items-center gap-3">
                   <div
@@ -329,10 +343,14 @@ export const RoundResultScreen: React.FC<RoundResultScreenProps> = ({
                     <div
                       className={`${
                         sortedPlayers.length === 1 ? 'sm:col-span-3' : 'order-1 sm:order-2'
-                      } p-4 rounded-xl bg-surface-container-highest border-2 border-accent-amber flex flex-col items-center text-center gap-1.5`}
+                      } p-4 rounded-xl bg-surface-container-highest border-2 border-accent-amber flex flex-col items-center text-center gap-1.5 ${
+                        hasAnyChampion ? 'animate-champion-glow' : ''
+                      }`}
                     >
                       <span
-                        className="material-symbols-outlined text-[22px] text-accent-amber"
+                        className={`material-symbols-outlined text-[22px] text-accent-amber ${
+                          hasAnyChampion ? 'animate-crown-float' : ''
+                        }`}
                         aria-hidden="true"
                         style={{ fontVariationSettings: "'FILL' 1" }}
                       >
