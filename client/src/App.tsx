@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { socket } from './socket';
+import { useState } from 'react';
+import { getMyId, roomService } from './roomService';
 import { RoomState } from './types';
 import { HomeScreen } from './components/HomeScreen';
 import { WaitingRoom } from './components/WaitingRoom';
@@ -8,32 +8,10 @@ import { RoundResultScreen } from './components/RoundResultScreen';
 
 export function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
-  const [myId, setMyId] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
+  const myId = getMyId();
 
-  useEffect(() => {
-    const onConnect = () => {
-      setMyId(socket.id || '');
-    };
-
-    const onRoomState = (state: RoomState) => {
-      setRoom(state);
-      setError(null);
-    };
-
-    socket.on('connect', onConnect);
-    socket.on('room_state', onRoomState);
-    if (socket.connected && socket.id) {
-      setMyId(socket.id);
-    }
-
-    return () => {
-      socket.off('connect', onConnect);
-      socket.off('room_state', onRoomState);
-    };
-  }, []);
-
-  const handleAck = (res?: { error?: string }) => {
+  const handleResult = (res?: { error?: string }) => {
     if (res?.error) {
       setError(res.error);
     } else {
@@ -41,22 +19,30 @@ export function App() {
     }
   };
 
-  const handleLeave = () => {
+  const handleRoomState = (state: RoomState | null) => {
+    setRoom(state);
+    if (state) setError(null);
+  };
+
+  const handleLeave = async () => {
     if (!room) return;
-    socket.emit('leave_room', { code: room.code }, () => {
-      setRoom(null);
-      setError(null);
-    });
+    await roomService.leaveRoom(room.code);
+    setRoom(null);
+    setError(null);
   };
 
   if (!room) {
     return (
       <HomeScreen
         error={error}
-        onCreateRoom={(playerName) => socket.emit('create_room', { playerName }, handleAck)}
-        onJoinRoom={(code, playerName) =>
-          socket.emit('join_room', { code, playerName }, handleAck)
-        }
+        onCreateRoom={async (playerName) => {
+          const res = await roomService.createRoom(playerName, handleRoomState, setError);
+          handleResult(res);
+        }}
+        onJoinRoom={async (code, playerName) => {
+          const res = await roomService.joinRoom(code, playerName, handleRoomState, setError);
+          handleResult(res);
+        }}
       />
     );
   }
@@ -67,10 +53,14 @@ export function App() {
         room={room}
         myId={myId}
         error={error}
-        onUpdateConfig={(category, difficulty, rounds) =>
-          socket.emit('update_config', { code: room.code, category, difficulty, rounds }, handleAck)
-        }
-        onStartGame={() => socket.emit('start_game', { code: room.code }, handleAck)}
+        onUpdateConfig={async (category, difficulty, rounds) => {
+          const res = await roomService.updateConfig(room.code, category, difficulty, rounds);
+          handleResult(res);
+        }}
+        onStartGame={async () => {
+          const res = await roomService.startGame(room.code);
+          handleResult(res);
+        }}
         onLeaveRoom={handleLeave}
       />
     );
@@ -82,12 +72,14 @@ export function App() {
         room={room}
         myId={myId}
         error={error}
-        onSubmitGuess={(text) =>
-          socket.emit('submit_guess', { code: room.code, text }, handleAck)
-        }
-        onNextClueOrPass={() =>
-          socket.emit('next_clue_or_pass', { code: room.code }, handleAck)
-        }
+        onSubmitGuess={async (text) => {
+          const res = await roomService.submitGuess(room.code, text);
+          handleResult(res);
+        }}
+        onNextClueOrPass={async () => {
+          const res = await roomService.nextClueOrPass(room.code);
+          handleResult(res);
+        }}
         onLeaveRoom={handleLeave}
       />
     );
@@ -97,9 +89,18 @@ export function App() {
     <RoundResultScreen
       room={room}
       myId={myId}
-      onNextRound={() => socket.emit('next_round', { code: room.code }, handleAck)}
-      onPlayAgain={() => socket.emit('play_again', { code: room.code }, handleAck)}
-      onBackToLobby={() => socket.emit('back_to_lobby', { code: room.code }, handleAck)}
+      onNextRound={async () => {
+        const res = await roomService.nextRound(room.code);
+        handleResult(res);
+      }}
+      onPlayAgain={async () => {
+        const res = await roomService.playAgain(room.code);
+        handleResult(res);
+      }}
+      onBackToLobby={async () => {
+        const res = await roomService.backToLobby(room.code);
+        handleResult(res);
+      }}
     />
   );
 }
